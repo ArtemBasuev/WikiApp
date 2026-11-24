@@ -30,6 +30,7 @@ fun wikiHttpClient(
         level = LogLevel.INFO
     }
     install(HttpTimeout) {
+        requestTimeoutMillis = 30_000
         connectTimeoutMillis = 10_000
         socketTimeoutMillis = 20_000
     }

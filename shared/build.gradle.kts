@@ -1,3 +1,4 @@
+import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -7,28 +8,7 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinxSerialization)
-}
-
-val wikiConfigDir = layout.buildDirectory.dir("generated/wikiConfig/kotlin")
-
-val generateWikiConfig by tasks.registering {
-    val baseUrl = providers.gradleProperty("wiki.baseUrl")
-    val userAgent = providers.gradleProperty("wiki.userAgent")
-    val outDir = wikiConfigDir
-    inputs.property("baseUrl", baseUrl)
-    inputs.property("userAgent", userAgent)
-    outputs.dir(outDir)
-    doLast {
-        val dir = outDir.get().asFile.resolve("com/artem/wikiapp/config")
-        dir.mkdirs()
-        dir.resolve("WikiConfig.kt").writeText(
-            "package com.artem.wikiapp.config\n\n" +
-                    "object WikiConfig {\n" +
-                    "    const val BASE_URL = \"${baseUrl.get()}\"\n" +
-                    "    const val USER_AGENT = \"${userAgent.get()}\"\n" +
-                    "}\n"
-        )
-    }
+    alias(libs.plugins.buildkonfig)
 }
 
 kotlin {
@@ -83,7 +63,6 @@ kotlin {
             implementation(libs.ktor.client.cio)
         }
         commonMain {
-            kotlin.srcDir(generateWikiConfig)
             dependencies {
                 implementation(libs.compose.runtime)
                 implementation(libs.compose.foundation)
@@ -95,7 +74,7 @@ kotlin {
                 implementation(libs.androidx.lifecycle.runtimeCompose)
                 implementation(libs.jetbrains.lifecycle.viewmodelNavigation3)
 
-                implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.0.0-alpha05") // <-- ДОБАВЛЕНО
+                implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.0.0-alpha05")
 
                 implementation(libs.kotlinx.coroutinesCore)
                 implementation(libs.kotlinx.serializationJson)
@@ -135,4 +114,14 @@ dependencies {
 composeCompiler {
     reportsDestination = layout.buildDirectory.dir("compose_compiler")
     metricsDestination = layout.buildDirectory.dir("compose_compiler")
+}
+
+buildkonfig {
+    packageName = "com.artem.wikiapp.config"
+    objectName = "WikiConfig"
+
+    defaultConfigs {
+        buildConfigField(STRING, "BASE_URL", providers.gradleProperty("wiki.baseUrl").get())
+        buildConfigField(STRING, "USER_AGENT", providers.gradleProperty("wiki.userAgent").get())
+    }
 }
