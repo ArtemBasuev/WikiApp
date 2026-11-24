@@ -2,7 +2,10 @@ package com.artem.wikiapp.list
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.artem.wikiapp.data.PagedResult
+import com.artem.wikiapp.data.WikiPage
 import com.artem.wikiapp.data.WikiRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -15,7 +18,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val PAGE_SIZE = 20
@@ -53,8 +55,16 @@ class WikiListViewModel(
 
             is WikiListIntent.QueryChanged -> onQueryChanged(intent.value)
             WikiListIntent.LoadMore -> loadMore()
-            WikiListIntent.RetryRequested ->
-                if (_state.value.items.isEmpty()) search(activeQuery, debounce = false) else loadMore()
+
+            WikiListIntent.RetryRequested -> {
+                val content = _state.value.content
+                if (content is WikiListContent.Success && content.loadMore == LoadMoreStatus.Failed) {
+                    updateSuccess { it.copy(loadMore = LoadMoreStatus.Available) }
+                    loadMore()
+                } else {
+                    search(activeQuery, debounce = false)
+                }
+            }
 
             is WikiListIntent.FavoriteToggled -> repository.toggleFavorite(intent.pageId)
         }
@@ -70,55 +80,57 @@ class WikiListViewModel(
         activeQuery = query
         searchJob?.cancel()
         loadMoreJob?.cancel()
-        _state.update { it.copy(isLoadingMore = false, loadMoreFailed = false) }
+        updateSuccess { it.copy(loadMore = LoadMoreStatus.Exhausted) }
 
         searchJob = viewModelScope.launch {
             if (debounce) delay(SEARCH_DEBOUNCE_MS)
-            _state.update { it.copy(isLoading = true, hasError = false) }
+
+            _state.update { it.copy(content = WikiListContent.Loading) }
 
             repository.searchPages(query, cursor = null, limit = PAGE_SIZE).fold(
                 onSuccess = { page ->
                     nextCursor = page.nextCursor
                     _state.update {
-                        it.copy(
-                            items = page.items,
-                            canLoadMore = page.hasMore,
-                            isLoading = false,
-                            hasError = false,
-                        )
+                        it.copy(content = WikiListContent.Success(page.items, page.toLoadMoreStatus()))
                     }
                 },
-                onFailure = {
+                onFailure = { _ ->
                     nextCursor = null
-                    _state.update {
-                        it.copy(items = emptyList(), canLoadMore = false, isLoading = false, hasError = true)
-                    }
+                    _state.update { it.copy(content = WikiListContent.Error) }
                 },
             )
         }
     }
 
     private fun loadMore() {
-        val current = _state.value
-        if (current.isLoading || current.isLoadingMore || !current.canLoadMore) return
+        val content = _state.value.content as? WikiListContent.Success ?: return
+        if (content.loadMore != LoadMoreStatus.Available) return
 
         loadMoreJob = viewModelScope.launch {
-            _state.update { it.copy(isLoadingMore = true, loadMoreFailed = false) }
+            updateSuccess { it.copy(loadMore = LoadMoreStatus.Loading) }
 
             repository.searchPages(activeQuery, cursor = nextCursor, limit = PAGE_SIZE).fold(
                 onSuccess = { page ->
-                    val merged = withContext(Dispatchers.Default) {
-                        (_state.value.items + page.items).distinctBy { it.pageid }
-                    }
                     nextCursor = page.nextCursor
-                    _state.update {
-                        it.copy(items = merged, canLoadMore = page.hasMore, isLoadingMore = false)
+                    val merged = withContext(Dispatchers.Default) {
+                        (content.items + page.items).distinctBy { it.pageid }
                     }
+                    updateSuccess { it.copy(items = merged, loadMore = page.toLoadMoreStatus()) }
                 },
-                onFailure = {
-                    _state.update { it.copy(isLoadingMore = false, loadMoreFailed = true) }
+                onFailure = { _ ->
+                    updateSuccess { it.copy(loadMore = LoadMoreStatus.Failed) }
                 },
             )
         }
     }
+
+    private fun updateSuccess(transform: (WikiListContent.Success) -> WikiListContent.Success) {
+        _state.update { state ->
+            val content = state.content
+            if (content is WikiListContent.Success) state.copy(content = transform(content)) else state
+        }
+    }
+
+    private fun PagedResult<WikiPage>.toLoadMoreStatus(): LoadMoreStatus =
+        if (hasMore) LoadMoreStatus.Available else LoadMoreStatus.Exhausted
 }

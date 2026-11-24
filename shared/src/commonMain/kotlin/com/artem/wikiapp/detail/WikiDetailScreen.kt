@@ -39,8 +39,8 @@ fun WikiDetailScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val page = state.page
-    val isFavorite = state.isFavorite
+    val content = state as? WikiDetailState.Content
+    val isFavorite = content?.isFavorite == true
     val backLabel = stringResource(Res.string.back)
     val favoriteLabel = stringResource(
         if (isFavorite) Res.string.remove_from_favorites else Res.string.add_to_favorites
@@ -49,8 +49,8 @@ fun WikiDetailScreen(
     val linkNotFoundText = stringResource(Res.string.link_not_found)
     val linkFailedText = stringResource(Res.string.link_load_failed)
 
-    LaunchedEffect(state.linkError) {
-        val error = state.linkError ?: return@LaunchedEffect
+    LaunchedEffect(content?.linkError) {
+        val error = content?.linkError ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(
             if (error == LinkLookupError.NotFound) linkNotFoundText else linkFailedText
         )
@@ -72,7 +72,7 @@ fun WikiDetailScreen(
                     }
                 },
                 actions = {
-                    if (page != null) {
+                    if (content != null) {
                         IconButton(onClick = { onIntent(WikiDetailIntent.FavoriteToggled) }) {
                             Text(
                                 text = if (isFavorite) "★" else "☆",
@@ -91,28 +91,32 @@ fun WikiDetailScreen(
             .fillMaxSize()
             .padding(innerPadding)
 
-        when {
-            state.isLoading -> LoadingBox(contentModifier)
+        when (state) {
+            WikiDetailState.Loading -> LoadingBox(contentModifier)
 
-            state.hasError -> ErrorBox(
+            WikiDetailState.Error -> ErrorBox(
                 onRetry = { onIntent(WikiDetailIntent.RetryRequested) },
                 modifier = contentModifier
             )
 
-            page == null -> Box(contentModifier) {
+            WikiDetailState.NotFound -> Box(contentModifier) {
                 Text(
                     text = stringResource(Res.string.article_not_found),
                     modifier = Modifier.padding(16.dp)
                 )
             }
 
-            else -> WikiDetailContent(page = page, onIntent = onIntent, modifier = contentModifier)
+            is WikiDetailState.Content -> WikiDetailBody(
+                page = state.page,
+                onIntent = onIntent,
+                modifier = contentModifier
+            )
         }
     }
 }
 
 @Composable
-private fun WikiDetailContent(
+private fun WikiDetailBody(
     page: WikiPage,
     onIntent: (WikiDetailIntent) -> Unit,
     modifier: Modifier = Modifier

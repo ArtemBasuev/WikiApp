@@ -20,7 +20,7 @@ class WikiFavoritesViewModel(
     private val repository: WikiRepository,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(WikiFavoritesState())
+    private val _state = MutableStateFlow<WikiFavoritesState>(WikiFavoritesState.Loading)
     val state: StateFlow<WikiFavoritesState> = _state.asStateFlow()
 
     private val _effects = Channel<WikiFavoritesEffect>(Channel.BUFFERED)
@@ -36,15 +36,17 @@ class WikiFavoritesViewModel(
     private fun loadFavorites() {
         combine(repository.favoriteIds, retryTick) { ids, _ -> ids }
             .mapLatest { ids ->
-                _state.update { it.copy(isLoading = it.pages.isEmpty() && ids.isNotEmpty(), hasError = false) }
+                if (ids.isNotEmpty() && _state.value !is WikiFavoritesState.Content) {
+                    _state.value = WikiFavoritesState.Loading
+                }
                 repository.getPages(ids)
             }
             .onEach { result ->
-                result.fold(
+                _state.value = result.fold(
                     onSuccess = { pages ->
-                        _state.update { it.copy(pages = pages, isLoading = false, hasError = false) }
+                        if (pages.isEmpty()) WikiFavoritesState.Empty else WikiFavoritesState.Content(pages)
                     },
-                    onFailure = { _state.update { it.copy(isLoading = false, hasError = true) } },
+                    onFailure = { _ -> WikiFavoritesState.Error },
                 )
             }
             .launchIn(viewModelScope)

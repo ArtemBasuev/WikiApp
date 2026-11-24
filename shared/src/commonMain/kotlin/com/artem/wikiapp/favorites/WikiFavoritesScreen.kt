@@ -27,7 +27,6 @@ fun WikiFavoritesScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val favoritePages = state.pages
     val backLabel = stringResource(Res.string.back)
 
     Scaffold(
@@ -51,11 +50,26 @@ fun WikiFavoritesScreen(
             .fillMaxSize()
             .padding(innerPadding)
 
-        when {
-            favoritePages.isNotEmpty() -> LazyColumn(
+        when (state) {
+            WikiFavoritesState.Loading -> LoadingBox(contentModifier)
+
+            WikiFavoritesState.Error -> ErrorBox(
+                onRetry = { onIntent(WikiFavoritesIntent.RetryRequested) },
+                modifier = contentModifier
+            )
+
+            WikiFavoritesState.Empty -> Box(contentModifier) {
+                Text(
+                    text = stringResource(Res.string.no_favorites),
+                    modifier = Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            is WikiFavoritesState.Content -> LazyColumn(
                 modifier = contentModifier.padding(16.dp)
             ) {
-                items(items = favoritePages, key = { it.pageid }) { page ->
+                items(items = state.pages, key = { it.pageid }) { page ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -79,21 +93,6 @@ fun WikiFavoritesScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
-            }
-
-            state.isLoading -> LoadingBox(contentModifier)
-
-            state.hasError -> ErrorBox(
-                onRetry = { onIntent(WikiFavoritesIntent.RetryRequested) },
-                modifier = contentModifier
-            )
-
-            else -> Box(contentModifier) {
-                Text(
-                    text = stringResource(Res.string.no_favorites),
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
