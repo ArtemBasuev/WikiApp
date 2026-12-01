@@ -2,17 +2,18 @@ package com.artem.wikiapp.detail
 
 import com.artem.wikiapp.data.WikiPage
 
-data class WikiDetailState(
-    val isLoading: Boolean = true,
-    val page: WikiPage? = null,
-    val isFavorite: Boolean = false,
-)
+enum class LinkLookupError { NotFound, Failed }
 
-sealed interface WikiDetailIntent {
-    data object FavoriteToggled : WikiDetailIntent
-    data class LinkClicked(val title: String) : WikiDetailIntent
-}
+sealed interface WikiDetailState {
+    data object Loading : WikiDetailState
 
-sealed interface WikiDetailEffect {
-    data class NavigateToDetail(val pageId: Long) : WikiDetailEffect
+    data object Error : WikiDetailState
+
+    data object NotFound : WikiDetailState
+
+    data class Content(
+        val page: WikiPage,
+        val isFavorite: Boolean,
+        val linkError: LinkLookupError? = null,
+    ) : WikiDetailState
 }

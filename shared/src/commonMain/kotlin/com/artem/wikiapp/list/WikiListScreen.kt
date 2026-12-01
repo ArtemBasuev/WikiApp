@@ -5,29 +5,40 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.artem.wikiapp.data.WikiPage
 import com.artem.wikiapp.ui.AppScaffold
 import com.artem.wikiapp.ui.CategoryChip
+import com.artem.wikiapp.ui.ErrorBox
+import com.artem.wikiapp.ui.LoadingBox
 import org.jetbrains.compose.resources.stringResource
 import wikiapp.shared.generated.resources.Res
 import wikiapp.shared.generated.resources.add_to_favorites
 import wikiapp.shared.generated.resources.app_name
+import wikiapp.shared.generated.resources.error_generic
 import wikiapp.shared.generated.resources.favorites_title
 import wikiapp.shared.generated.resources.loading_more
 import wikiapp.shared.generated.resources.no_results
 import wikiapp.shared.generated.resources.remove_from_favorites
+import wikiapp.shared.generated.resources.retry
 import wikiapp.shared.generated.resources.search_hint
 import wikiapp.shared.generated.resources.switch_theme
 
@@ -41,18 +52,34 @@ fun WikiListScreen(
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
     val favoritesLabel = stringResource(Res.string.favorites_title)
     val themeLabel = stringResource(Res.string.switch_theme)
-    val shouldLoadMore by remember {
+
+    val content = state.content
+    val success = content as? WikiListContent.Success
+    val itemCount = success?.items?.size ?: 0
+    val loadMoreStatus = success?.loadMore
+    val firstId = success?.items?.firstOrNull()?.pageid
+    var lastFirstId by rememberSaveable { mutableStateOf(firstId) }
+
+    val shouldLoadMore by remember(itemCount) {
         derivedStateOf {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            state.items.isNotEmpty() && lastVisible >= state.items.size - 3
+            itemCount > 0 && lastVisible >= itemCount - 3
         }
     }
 
-    LaunchedEffect(shouldLoadMore, state.canLoadMore, state.isLoadingMore) {
-        if (shouldLoadMore && state.canLoadMore && !state.isLoadingMore) {
+    LaunchedEffect(shouldLoadMore, loadMoreStatus) {
+        if (shouldLoadMore && loadMoreStatus == LoadMoreStatus.Available) {
             onIntent(WikiListIntent.LoadMore)
+        }
+    }
+
+    LaunchedEffect(firstId) {
+        if (firstId != lastFirstId) {
+            lastFirstId = firstId
+            listState.scrollToItem(0)
         }
     }
 
@@ -89,56 +116,85 @@ fun WikiListScreen(
                 value = state.query,
                 onValueChange = { onIntent(WikiListIntent.QueryChanged(it)) },
                 label = { Text(stringResource(Res.string.search_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (state.items.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(Res.string.no_results),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(
-                        items = state.items,
-                        key = { it.pageid }
-                    ) { page ->
-                        WikiItemCard(
-                            page = page,
-                            isFavorite = page.pageid in state.favoriteIds,
-                            onClick = { onIntent(WikiListIntent.PageClicked(page.pageid)) },
-                            onFavoriteClick = { onIntent(WikiListIntent.FavoriteToggled(page.pageid)) }
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
+            when (content) {
+                WikiListContent.Loading -> LoadingBox()
 
-                    if (state.isLoadingMore) {
-                        item {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 16.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
-                                Text(
-                                    text = stringResource(Res.string.loading_more),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                WikiListContent.Error -> ErrorBox(onRetry = { onIntent(WikiListIntent.RetryRequested) })
+
+                is WikiListContent.Success -> if (content.items.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.no_results),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(
+                            items = content.items,
+                            key = { it.pageid }
+                        ) { page ->
+                            WikiItemCard(
+                                page = page,
+                                isFavorite = page.pageid in state.favoriteIds,
+                                onClick = { onIntent(WikiListIntent.PageClicked(page.pageid)) },
+                                onFavoriteClick = { onIntent(WikiListIntent.FavoriteToggled(page.pageid)) }
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
+                        when (content.loadMore) {
+                            LoadMoreStatus.Loading -> item(key = "loading-more") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 16.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
+                                    Text(
+                                        text = stringResource(Res.string.loading_more),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
+
+                            LoadMoreStatus.Failed -> item(key = "load-more-error") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.error_generic),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    TextButton(onClick = { onIntent(WikiListIntent.RetryRequested) }) {
+                                        Text(stringResource(Res.string.retry))
+                                    }
+                                }
+                            }
+
+                            LoadMoreStatus.Available, LoadMoreStatus.Exhausted -> Unit
                         }
                     }
                 }
@@ -198,8 +254,10 @@ private fun WikiItemCard(
 
             if (page.categories.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     page.categories.take(2).forEach { category ->
                         val formattedCategory = category.title.removePrefix("Category:").trim()

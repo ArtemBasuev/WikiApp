@@ -4,8 +4,24 @@ import com.artem.wikiapp.data.WikiPage
 
 data class WikiListState(
     val query: String = "",
-    val items: List<WikiPage> = emptyList(),
     val favoriteIds: Set<Long> = emptySet(),
-    val isLoadingMore: Boolean = false,
-    val canLoadMore: Boolean = true,
+    val content: WikiListContent = WikiListContent.Loading,
 )
+
+sealed interface WikiListContent {
+    data object Loading : WikiListContent
+
+    data object Error : WikiListContent
+
+    data class Success(
+        val items: List<WikiPage>,
+        val loadMore: LoadMoreStatus,
+    ) : WikiListContent
+}
+
+enum class LoadMoreStatus {
+    Available,
+    Loading,
+    Failed,
+    Exhausted,
+}
