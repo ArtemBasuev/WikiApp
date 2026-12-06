@@ -14,6 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.artem.wikiapp.config.WikiConfig
+import com.artem.wikiapp.data.FavoritesStore
+import com.artem.wikiapp.data.StoredWikiRepository
 import com.artem.wikiapp.data.WikiRepository
 import com.artem.wikiapp.data.WikiRepositoryImpl
 import com.artem.wikiapp.data.remote.WikiApi
@@ -28,9 +30,13 @@ private const val KEY_DARK_THEME = "dark_theme"
 @Composable
 fun App() {
     val store: KeyValueStore = remember { createKeyValueStore() }
+    val favoritesStore = remember { FavoritesStore(store) }
+    val localRepository = remember { StoredWikiRepository(store) }
     val repository: WikiRepository = remember {
         WikiRepositoryImpl(
             api = WikiApi(wikiHttpClient(WikiConfig.BASE_URL, WikiConfig.USER_AGENT)),
+            favoritesStore = favoritesStore,
+            localRepository = localRepository,
         )
     }
     val systemInDarkTheme = isSystemInDarkTheme()

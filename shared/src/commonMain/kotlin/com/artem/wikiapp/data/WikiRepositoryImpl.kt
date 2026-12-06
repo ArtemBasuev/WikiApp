@@ -144,6 +144,10 @@ class WikiRepositoryImpl(
 
     override fun toggleFavorite(pageId: Long) {
         favoritesStore.toggle(pageId)
+        val page = details.value[pageId] ?: summaries.value[pageId]
+        if (page != null) {
+            localRepository.savePages(listOf(page))
+        }
     }
 
     private fun WikiResponseDto.firstPageCached(): WikiPage? =
