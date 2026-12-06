@@ -18,4 +18,5 @@
     <string name="retry">Retry</string>
     <string name="link_not_found">Article not found</string>
     <string name="link_load_failed">Couldn't open the link</string>
+    <string name="detail_pane_empty">Select an article from the list</string>
 </resources>

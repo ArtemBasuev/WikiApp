@@ -18,4 +18,5 @@
     <string name="retry">Повторить</string>
     <string name="link_not_found">Статья не найдена</string>
     <string name="link_load_failed">Не удалось открыть ссылку</string>
+    <string name="detail_pane_empty">Выберите статью из списка</string>
 </resources>

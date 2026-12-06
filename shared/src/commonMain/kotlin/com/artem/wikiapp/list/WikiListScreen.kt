@@ -96,7 +96,7 @@ fun WikiListScreen(
                     .padding(12.dp)
             )
             Text(
-                text = "♥",
+                text = "★",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
