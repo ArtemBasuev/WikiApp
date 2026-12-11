@@ -16,6 +16,7 @@ sealed interface WikiListContent {
     data class Success(
         val items: List<WikiPage>,
         val loadMore: LoadMoreStatus,
+        val fromCache: Boolean = false,
     ) : WikiListContent
 }
 

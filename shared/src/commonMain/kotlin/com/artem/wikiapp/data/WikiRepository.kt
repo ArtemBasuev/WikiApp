@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class PagedResult<T>(
     val items: List<T>,
     val nextCursor: String?,
+    val isFromCache: Boolean = false,
 ) {
     val hasMore: Boolean get() = nextCursor != null
 }

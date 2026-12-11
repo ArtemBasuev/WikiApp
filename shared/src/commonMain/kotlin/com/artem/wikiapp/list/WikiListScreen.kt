@@ -1,5 +1,6 @@
 package com.artem.wikiapp.list
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,6 +36,7 @@ import wikiapp.shared.generated.resources.add_to_favorites
 import wikiapp.shared.generated.resources.app_name
 import wikiapp.shared.generated.resources.error_generic
 import wikiapp.shared.generated.resources.favorites_title
+import wikiapp.shared.generated.resources.list_from_cache
 import wikiapp.shared.generated.resources.loading_more
 import wikiapp.shared.generated.resources.no_results
 import wikiapp.shared.generated.resources.remove_from_favorites
@@ -108,10 +110,24 @@ fun WikiListScreen(
         modifier = modifier
     ) { innerModifier ->
         Column(
-            modifier = innerModifier
-                .fillMaxSize()
-                .padding(16.dp)
+            modifier = innerModifier.fillMaxSize()
         ) {
+            if (success?.fromCache == true) {
+                Text(
+                    text = stringResource(Res.string.list_from_cache),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.tertiaryContainer)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+            ) {
             OutlinedTextField(
                 value = state.query,
                 onValueChange = { onIntent(WikiListIntent.QueryChanged(it)) },
@@ -201,6 +217,7 @@ fun WikiListScreen(
             }
         }
     }
+}
 }
 
 @Composable

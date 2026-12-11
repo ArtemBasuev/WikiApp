@@ -24,4 +24,5 @@
     <string name="export_handed">File downloaded by browser</string>
     <string name="export_failed">Export failed: %1$s</string>
     <string name="export_dismiss">OK</string>
+    <string name="list_from_cache">Local data — network is unavailable</string>
 </resources>

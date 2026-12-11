@@ -24,4 +24,5 @@
     <string name="export_handed">Файл передан браузеру</string>
     <string name="export_failed">Ошибка экспорта: %1$s</string>
     <string name="export_dismiss">Закрыть</string>
+    <string name="list_from_cache">Данные из локального хранилища — сеть недоступна</string>
 </resources>

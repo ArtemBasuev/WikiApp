@@ -30,13 +30,14 @@ class WikiRepositoryImpl(
         limit: Int,
     ): Result<PagedResult<WikiPage>> = withContext(dispatcher) {
         val trimmed = query.trim()
-        val response = runCatching {
-            if (trimmed.isEmpty()) {
-                api.browse(cursor, limit)
-            } else {
-                api.search(trimmed, offset = cursor?.toIntOrNull() ?: 0, limit = limit)
-            }
-        }.getOrElse { error ->
+        val response = if (trimmed.isEmpty()) {
+            api.browse(cursor, limit)
+        } else {
+            api.search(trimmed, offset = cursor?.toIntOrNull() ?: 0, limit = limit)
+        }
+
+        val error = response.exceptionOrNull()
+        if (error != null) {
             val cachedList = localRepository.getAllPages()
             val filtered = if (trimmed.isEmpty()) {
                 cachedList
@@ -50,7 +51,7 @@ class WikiRepositoryImpl(
                 val offset = cursor?.toIntOrNull() ?: 0
                 val pageItems = filtered.drop(offset).take(limit)
                 val next = if (offset + limit < filtered.size) (offset + limit).toString() else null
-                return@withContext Result.success(PagedResult(items = pageItems, nextCursor = next))
+                return@withContext Result.success(PagedResult(items = pageItems, nextCursor = next, isFromCache = true))
             }
             return@withContext Result.failure(error)
         }
