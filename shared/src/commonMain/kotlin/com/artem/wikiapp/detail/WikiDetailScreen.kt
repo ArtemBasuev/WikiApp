@@ -20,7 +20,6 @@ import com.artem.wikiapp.ui.LoadingBox
 import org.jetbrains.compose.resources.stringResource
 
 import wikiapp.shared.generated.resources.Res
-import wikiapp.shared.generated.resources.add_to_favorites
 import wikiapp.shared.generated.resources.article_meta
 import wikiapp.shared.generated.resources.article_not_found
 import wikiapp.shared.generated.resources.article_source
@@ -29,7 +28,6 @@ import wikiapp.shared.generated.resources.details_title
 import wikiapp.shared.generated.resources.link_load_failed
 import wikiapp.shared.generated.resources.link_not_found
 import wikiapp.shared.generated.resources.links_title
-import wikiapp.shared.generated.resources.remove_from_favorites
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,11 +38,7 @@ fun WikiDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val content = state as? WikiDetailState.Content
-    val isFavorite = content?.isFavorite == true
     val backLabel = stringResource(Res.string.back)
-    val favoriteLabel = stringResource(
-        if (isFavorite) Res.string.remove_from_favorites else Res.string.add_to_favorites
-    )
     val snackbarHostState = remember { SnackbarHostState() }
     val linkNotFoundText = stringResource(Res.string.link_not_found)
     val linkFailedText = stringResource(Res.string.link_load_failed)
@@ -69,18 +63,6 @@ fun WikiDetailScreen(
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.semantics { contentDescription = backLabel }
                         )
-                    }
-                },
-                actions = {
-                    if (content != null) {
-                        IconButton(onClick = { onIntent(WikiDetailIntent.FavoriteToggled) }) {
-                            Text(
-                                text = if (isFavorite) "★" else "☆",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.semantics { contentDescription = favoriteLabel }
-                            )
-                        }
                     }
                 }
             )
