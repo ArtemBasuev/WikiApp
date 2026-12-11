@@ -19,4 +19,9 @@
     <string name="link_not_found">Article not found</string>
     <string name="link_load_failed">Couldn't open the link</string>
     <string name="detail_pane_empty">Select an article from the list</string>
+    <string name="export_favorites">Export</string>
+    <string name="export_saved_to">Saved to: %1$s</string>
+    <string name="export_handed">File downloaded by browser</string>
+    <string name="export_failed">Export failed: %1$s</string>
+    <string name="export_dismiss">OK</string>
 </resources>
