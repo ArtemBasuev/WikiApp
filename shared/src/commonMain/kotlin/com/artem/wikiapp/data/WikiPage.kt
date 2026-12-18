@@ -1,5 +1,8 @@
 package com.artem.wikiapp.data
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class WikiPage(
     val pageid: Long,
     val title: String,
@@ -11,10 +14,12 @@ data class WikiPage(
     val links: List<PageLink>,
 )
 
+@Serializable
 data class Category(
     val title: String
 )
 
+@Serializable
 data class PageLink(
     val title: String
 )

@@ -91,7 +91,7 @@ class WikiListViewModel(
                 onSuccess = { page ->
                     nextCursor = page.nextCursor
                     _state.update {
-                        it.copy(content = WikiListContent.Success(page.items, page.toLoadMoreStatus()))
+                        it.copy(content = WikiListContent.Success(page.items, page.toLoadMoreStatus(), fromCache = page.isFromCache))
                     }
                 },
                 onFailure = { _ ->
@@ -115,7 +115,7 @@ class WikiListViewModel(
                     val merged = withContext(Dispatchers.Default) {
                         (content.items + page.items).distinctBy { it.pageid }
                     }
-                    updateSuccess { it.copy(items = merged, loadMore = page.toLoadMoreStatus()) }
+                    updateSuccess { it.copy(items = merged, loadMore = page.toLoadMoreStatus(), fromCache = content.fromCache || page.isFromCache) }
                 },
                 onFailure = { _ ->
                     updateSuccess { it.copy(loadMore = LoadMoreStatus.Failed) }

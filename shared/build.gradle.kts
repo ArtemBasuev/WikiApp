@@ -75,6 +75,7 @@ kotlin {
                 implementation(libs.jetbrains.lifecycle.viewmodelNavigation3)
 
                 implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.0.0-alpha05")
+                implementation(libs.adaptive.navigation3)
 
                 implementation(libs.kotlinx.coroutinesCore)
                 implementation(libs.kotlinx.serializationJson)
